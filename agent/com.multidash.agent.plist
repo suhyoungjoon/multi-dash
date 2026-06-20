@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.multidash.agent</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/Users/syj/workspaces/multi-dash/agent/dist/index.js</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/syj/workspaces/multi-dash/agent</string>
+
+  <!-- Adjust these env vars to match agent/.env, or load them via EnvironmentVariables -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SERVER_URL</key>
+    <string>http://localhost:8080</string>
+    <key>API_KEY</key>
+    <string>changeme-generate-with-openssl-rand-hex-32</string>
+    <key>TMUX_SESSION_NAME</key>
+    <string>main</string>
+    <key>DOCS_DIR</key>
+    <string>/Users/syj/workspaces/multi-dash/docs</string>
+    <key>SEND_INTERVAL_SECONDS</key>
+    <string>10</string>
+    <key>REQUEST_TIMEOUT_MS</key>
+    <string>5000</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/tmp/multidash-agent.out.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>/tmp/multidash-agent.err.log</string>
+</dict>
+</plist>

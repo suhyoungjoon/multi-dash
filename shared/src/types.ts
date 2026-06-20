@@ -1,0 +1,37 @@
+export interface PaneData {
+  index: number;
+  title: string;
+  content: string;
+}
+
+export interface DocFileInfo {
+  name: string;
+  modifiedAt: string; // ISO
+  sizeBytes: number;
+}
+
+export interface SnapshotPayload {
+  collectedAt: string; // ISO
+  panes: PaneData[];
+  docs: DocFileInfo[];
+}
+
+export interface StateResponse {
+  lastReceivedAt: string | null;
+  isStale: boolean;
+  staleThresholdSeconds: number;
+  panes: PaneData[];
+  docs: DocFileInfo[];
+}
+
+export interface SnapshotSuccessResponse {
+  ok: true;
+  receivedAt: string;
+}
+
+export interface ErrorResponse {
+  ok: false;
+  error: string;
+}
+
+export type SnapshotResponse = SnapshotSuccessResponse | ErrorResponse;
