@@ -1,11 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-
-const PUBLIC_DIR = join(__dirname, "..", "..", "public");
-
-function renderPage(): string {
-  return `<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -173,28 +166,7 @@ function renderPage(): string {
     </table>
   </section>
 
-  <script src="/dashboard.js"></script>
+  <script src="config.js"></script>
+  <script src="dashboard.js"></script>
 </body>
-</html>`;
-}
-
-export function registerDashboardRoutes(app: FastifyInstance): void {
-  app.get("/", async (_request: FastifyRequest, reply: FastifyReply) => {
-    reply.header("Content-Type", "text/html; charset=utf-8");
-    return reply.send(renderPage());
-  });
-
-  app.get("/healthz", async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.code(200).send({ ok: true });
-  });
-
-  app.get(
-    "/dashboard.js",
-    async (_request: FastifyRequest, reply: FastifyReply) => {
-      const filePath = join(PUBLIC_DIR, "dashboard.js");
-      const content = await readFile(filePath, "utf8");
-      reply.header("Content-Type", "application/javascript; charset=utf-8");
-      return reply.send(content);
-    }
-  );
-}
+</html>

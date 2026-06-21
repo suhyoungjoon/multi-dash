@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentsListResponse } from "@multi-dash/shared";
 import { getAgentState, getAllAgentStates } from "../store";
+import { config } from "../config";
 
 interface SseClient {
   reply: FastifyReply;
@@ -76,11 +77,20 @@ export function registerStateRoutes(app: FastifyInstance): void {
   );
 
   app.get("/events", (request: FastifyRequest, reply: FastifyReply) => {
-    reply.raw.writeHead(200, {
+    // SSE uses the raw response, which bypasses Fastify's onSend hook chain
+    // (and therefore @fastify/cors). Set the CORS header manually so the
+    // browser's EventSource can read this cross-origin response.
+    const headers: Record<string, string> = {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
       Connection: "keep-alive",
-    });
+      Vary: "Origin",
+    };
+    const origin = request.headers.origin;
+    if (origin && config.allowedOrigins.includes(origin)) {
+      headers["Access-Control-Allow-Origin"] = origin;
+    }
+    reply.raw.writeHead(200, headers);
     reply.raw.write("\n");
 
     const client: SseClient = { reply };

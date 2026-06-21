@@ -3,6 +3,7 @@ export interface ServerConfig {
   apiKey: string;
   staleThresholdSeconds: number;
   nodeEnv: string;
+  allowedOrigins: string[];
 }
 
 function parseConfig(env: NodeJS.ProcessEnv): ServerConfig {
@@ -10,6 +11,10 @@ function parseConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const apiKey = env.API_KEY ?? "";
   const staleThresholdSeconds = Number(env.STALE_THRESHOLD_SECONDS) || 45;
   const nodeEnv = env.NODE_ENV ?? "development";
+  const allowedOrigins = (env.ALLOWED_ORIGINS ?? "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
 
   if (!apiKey) {
     // eslint-disable-next-line no-console
@@ -18,7 +23,7 @@ function parseConfig(env: NodeJS.ProcessEnv): ServerConfig {
     );
   }
 
-  return { port, apiKey, staleThresholdSeconds, nodeEnv };
+  return { port, apiKey, staleThresholdSeconds, nodeEnv, allowedOrigins };
 }
 
 export const config = parseConfig(process.env);

@@ -33,7 +33,6 @@ RUN npm ci --omit=dev --workspace=server --workspace=shared --include-workspace-
 
 COPY --from=builder /app/shared/dist shared/dist
 COPY --from=builder /app/server/dist server/dist
-COPY server/public server/public
 
 USER node
 

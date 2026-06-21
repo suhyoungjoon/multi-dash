@@ -118,7 +118,7 @@
     if (pollTimer) return;
     setConnected(false);
     pollTimer = setInterval(function () {
-      fetch("/api/agents")
+      fetch(window.MULTI_DASH_API_URL + "/api/agents")
         .then(function (res) {
           if (!res.ok) throw new Error("bad response");
           return res.json();
@@ -132,7 +132,7 @@
     }, POLL_INTERVAL_MS);
 
     // Fetch immediately once so the UI isn't empty while polling.
-    fetch("/api/agents")
+    fetch(window.MULTI_DASH_API_URL + "/api/agents")
       .then(function (res) {
         return res.json();
       })
@@ -149,7 +149,7 @@
 
   function connectSse() {
     try {
-      eventSource = new EventSource("/events");
+      eventSource = new EventSource(window.MULTI_DASH_API_URL + "/events");
     } catch (e) {
       startPolling();
       return;

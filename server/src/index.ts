@@ -1,15 +1,22 @@
 import Fastify from "fastify";
+import cors from "@fastify/cors";
 import { config } from "./config";
 import { registerSnapshotRoute } from "./routes/snapshot";
 import { registerStateRoutes, startStaleWatcher } from "./routes/state";
-import { registerDashboardRoutes } from "./routes/dashboard";
 
 async function main(): Promise<void> {
   const app = Fastify({
     logger: true,
   });
 
-  registerDashboardRoutes(app);
+  await app.register(cors, {
+    origin: config.allowedOrigins,
+  });
+
+  app.get("/healthz", async (_request, reply) => {
+    return reply.code(200).send({ ok: true });
+  });
+
   registerSnapshotRoute(app);
   registerStateRoutes(app);
 
