@@ -11,17 +11,23 @@ export interface DocFileInfo {
 }
 
 export interface SnapshotPayload {
+  agentId: string;
   collectedAt: string; // ISO
   panes: PaneData[];
   docs: DocFileInfo[];
 }
 
-export interface StateResponse {
+export interface AgentState {
+  agentId: string;
   lastReceivedAt: string | null;
   isStale: boolean;
   staleThresholdSeconds: number;
   panes: PaneData[];
   docs: DocFileInfo[];
+}
+
+export interface AgentsListResponse {
+  agents: AgentState[];
 }
 
 export interface SnapshotSuccessResponse {

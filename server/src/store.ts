@@ -1,23 +1,27 @@
-import type { DocFileInfo, PaneData, StateResponse } from "@multi-dash/shared";
+import type { AgentState, DocFileInfo, PaneData } from "@multi-dash/shared";
 import { config } from "./config";
 
 interface InternalState {
+  agentId: string;
   lastReceivedAt: string | null;
   panes: PaneData[];
   docs: DocFileInfo[];
 }
 
-const state: InternalState = {
-  lastReceivedAt: null,
-  panes: [],
-  docs: [],
-};
+const agents = new Map<string, InternalState>();
 
-export function updateState(panes: PaneData[], docs: DocFileInfo[]): string {
+export function updateState(
+  agentId: string,
+  panes: PaneData[],
+  docs: DocFileInfo[]
+): string {
   const receivedAt = new Date().toISOString();
-  state.lastReceivedAt = receivedAt;
-  state.panes = panes;
-  state.docs = docs;
+  agents.set(agentId, {
+    agentId,
+    lastReceivedAt: receivedAt,
+    panes,
+    docs,
+  });
   return receivedAt;
 }
 
@@ -29,12 +33,25 @@ export function deriveIsStale(lastReceivedAt: string | null): boolean {
   return elapsedMs > config.staleThresholdSeconds * 1000;
 }
 
-export function getState(): StateResponse {
+function toAgentState(internal: InternalState): AgentState {
   return {
-    lastReceivedAt: state.lastReceivedAt,
-    isStale: deriveIsStale(state.lastReceivedAt),
+    agentId: internal.agentId,
+    lastReceivedAt: internal.lastReceivedAt,
+    isStale: deriveIsStale(internal.lastReceivedAt),
     staleThresholdSeconds: config.staleThresholdSeconds,
-    panes: state.panes,
-    docs: state.docs,
+    panes: internal.panes,
+    docs: internal.docs,
   };
+}
+
+export function getAgentState(agentId: string): AgentState | null {
+  const internal = agents.get(agentId);
+  if (!internal) {
+    return null;
+  }
+  return toAgentState(internal);
+}
+
+export function getAllAgentStates(): AgentState[] {
+  return Array.from(agents.values()).map(toAgentState);
 }

@@ -27,16 +27,24 @@ function isDocFileInfo(value: unknown): value is DocFileInfo {
 function isSnapshotPayload(value: unknown): value is SnapshotPayload {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
+  if (typeof v.agentId !== "string") return false;
   if (typeof v.collectedAt !== "string") return false;
   if (!Array.isArray(v.panes) || !v.panes.every(isPaneData)) return false;
   if (!Array.isArray(v.docs) || !v.docs.every(isDocFileInfo)) return false;
   return true;
 }
 
+interface SnapshotParams {
+  agentId: string;
+}
+
 export function registerSnapshotRoute(app: FastifyInstance): void {
   app.post(
-    "/api/snapshot",
-    async (request: FastifyRequest, reply: FastifyReply) => {
+    "/api/agents/:agentId/snapshot",
+    async (
+      request: FastifyRequest<{ Params: SnapshotParams }>,
+      reply: FastifyReply
+    ) => {
       const apiKey = request.headers["x-api-key"];
       const apiKeyValue = Array.isArray(apiKey) ? apiKey[0] : apiKey;
 
@@ -49,7 +57,13 @@ export function registerSnapshotRoute(app: FastifyInstance): void {
       }
 
       const payload = request.body;
-      const receivedAt = updateState(payload.panes, payload.docs);
+      const { agentId } = request.params;
+
+      if (payload.agentId !== agentId) {
+        return reply.code(400).send({ ok: false, error: "agent_id_mismatch" });
+      }
+
+      const receivedAt = updateState(agentId, payload.panes, payload.docs);
       broadcastState();
 
       return reply.code(200).send({ ok: true, receivedAt });

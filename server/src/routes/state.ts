@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { getState } from "../store";
+import type { AgentsListResponse } from "@multi-dash/shared";
+import { getAgentState, getAllAgentStates } from "../store";
 
 interface SseClient {
   reply: FastifyReply;
@@ -7,22 +8,30 @@ interface SseClient {
 
 const clients = new Set<SseClient>();
 
-let lastBroadcastIsStale: boolean | null = null;
+let lastBroadcastIsStaleSignature: string | null = null;
 
-function writeStateEvent(reply: FastifyReply): void {
-  const state = getState();
-  reply.raw.write(`event: state\ndata: ${JSON.stringify(state)}\n\n`);
+function getAgentsListResponse(): AgentsListResponse {
+  return { agents: getAllAgentStates() };
+}
+
+function staleSignature(response: AgentsListResponse): string {
+  return response.agents.map((a) => `${a.agentId}:${a.isStale}`).join(",");
+}
+
+function writeAgentsEvent(reply: FastifyReply): void {
+  const response = getAgentsListResponse();
+  reply.raw.write(`event: state\ndata: ${JSON.stringify(response)}\n\n`);
 }
 
 export function broadcastState(): void {
   for (const client of clients) {
     try {
-      writeStateEvent(client.reply);
+      writeAgentsEvent(client.reply);
     } catch {
       clients.delete(client);
     }
   }
-  lastBroadcastIsStale = getState().isStale;
+  lastBroadcastIsStaleSignature = staleSignature(getAgentsListResponse());
 }
 
 /**
@@ -31,21 +40,40 @@ export function broadcastState(): void {
  */
 export function startStaleWatcher(): NodeJS.Timeout {
   return setInterval(() => {
-    const current = getState();
-    if (lastBroadcastIsStale === null) {
-      lastBroadcastIsStale = current.isStale;
+    const current = staleSignature(getAgentsListResponse());
+    if (lastBroadcastIsStaleSignature === null) {
+      lastBroadcastIsStaleSignature = current;
       return;
     }
-    if (current.isStale !== lastBroadcastIsStale) {
+    if (current !== lastBroadcastIsStaleSignature) {
       broadcastState();
     }
   }, 5000);
 }
 
+interface AgentStateParams {
+  agentId: string;
+}
+
 export function registerStateRoutes(app: FastifyInstance): void {
-  app.get("/api/state", async (_request: FastifyRequest, reply: FastifyReply) => {
-    return reply.code(200).send(getState());
+  app.get("/api/agents", async (_request: FastifyRequest, reply: FastifyReply) => {
+    return reply.code(200).send(getAgentsListResponse());
   });
+
+  app.get(
+    "/api/agents/:agentId/state",
+    async (
+      request: FastifyRequest<{ Params: AgentStateParams }>,
+      reply: FastifyReply
+    ) => {
+      const { agentId } = request.params;
+      const state = getAgentState(agentId);
+      if (!state) {
+        return reply.code(404).send({ ok: false, error: "agent_not_found" });
+      }
+      return reply.code(200).send(state);
+    }
+  );
 
   app.get("/events", (request: FastifyRequest, reply: FastifyReply) => {
     reply.raw.writeHead(200, {
@@ -59,7 +87,7 @@ export function registerStateRoutes(app: FastifyInstance): void {
     clients.add(client);
 
     // Send current state immediately on connect.
-    writeStateEvent(reply);
+    writeAgentsEvent(reply);
 
     const keepAlive = setInterval(() => {
       try {

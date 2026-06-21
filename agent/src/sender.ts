@@ -6,7 +6,7 @@ async function postSnapshot(payload: SnapshotPayload): Promise<Response> {
   const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
 
   try {
-    const response = await fetch(`${config.serverUrl}/api/snapshot`, {
+    const response = await fetch(`${config.serverUrl}/api/agents/${config.agentId}/snapshot`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -88,6 +88,13 @@
   }
 
   function renderState(state) {
+    if (!state) {
+      panesGrid.innerHTML = '<div class="pane-empty">연결된 에이전트 없음</div>';
+      docsTbody.innerHTML =
+        '<tr class="empty-row"><td colspan="3">연결된 에이전트 없음</td></tr>';
+      lastReceivedEl.textContent = "마지막 수신: -";
+      return;
+    }
     renderPanes(state.panes);
     renderDocs(state.docs);
     lastReceivedEl.textContent =
@@ -98,17 +105,26 @@
       (state.isStale ? "  (stale)" : "");
   }
 
+  function renderAgentsList(agentsListResponse) {
+    var agents = agentsListResponse && agentsListResponse.agents;
+    if (!agents || agents.length === 0) {
+      renderState(null);
+      return;
+    }
+    renderState(agents[0]);
+  }
+
   function startPolling() {
     if (pollTimer) return;
     setConnected(false);
     pollTimer = setInterval(function () {
-      fetch("/api/state")
+      fetch("/api/agents")
         .then(function (res) {
           if (!res.ok) throw new Error("bad response");
           return res.json();
         })
-        .then(function (state) {
-          renderState(state);
+        .then(function (data) {
+          renderAgentsList(data);
         })
         .catch(function () {
           // swallow; will retry on next interval
@@ -116,11 +132,11 @@
     }, POLL_INTERVAL_MS);
 
     // Fetch immediately once so the UI isn't empty while polling.
-    fetch("/api/state")
+    fetch("/api/agents")
       .then(function (res) {
         return res.json();
       })
-      .then(renderState)
+      .then(renderAgentsList)
       .catch(function () {});
   }
 
@@ -143,8 +159,8 @@
       setConnected(true);
       stopPolling();
       try {
-        var state = JSON.parse(event.data);
-        renderState(state);
+        var data = JSON.parse(event.data);
+        renderAgentsList(data);
       } catch (e) {
         // ignore parse errors
       }

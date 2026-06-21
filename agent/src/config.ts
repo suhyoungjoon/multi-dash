@@ -1,4 +1,5 @@
 export interface AgentConfig {
+  agentId: string;
   serverUrl: string;
   apiKey: string;
   tmuxSessionName: string;
@@ -8,6 +9,7 @@ export interface AgentConfig {
 }
 
 function parseConfig(env: NodeJS.ProcessEnv): AgentConfig {
+  const agentId = env.AGENT_ID ?? "macbook-1";
   const serverUrl = env.SERVER_URL ?? "http://localhost:8080";
   const apiKey = env.API_KEY ?? "";
   const tmuxSessionName = env.TMUX_SESSION_NAME ?? "main";
@@ -25,6 +27,7 @@ function parseConfig(env: NodeJS.ProcessEnv): AgentConfig {
   }
 
   return {
+    agentId,
     serverUrl,
     apiKey,
     tmuxSessionName,
