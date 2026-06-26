@@ -9,8 +9,129 @@
   var panesGrid = document.getElementById("panes-grid");
   var docsTbody = document.getElementById("docs-tbody");
 
+  var controlToggleBtn = document.getElementById("control-toggle-btn");
+  var controlIntervalSelect = document.getElementById("control-interval-select");
+  var controlTriggerBtn = document.getElementById("control-trigger-btn");
+  var controlStatusEl = document.getElementById("control-status");
+
   var pollTimer = null;
   var eventSource = null;
+
+  // Tracks which agent the control bar currently targets, so button clicks
+  // know which agentId to PATCH/POST against.
+  var currentAgentId = null;
+  // Avoids clobbering the <select> while the user has it open/mid-change.
+  var intervalSelectFocused = false;
+
+  if (controlIntervalSelect) {
+    controlIntervalSelect.addEventListener("focus", function () {
+      intervalSelectFocused = true;
+    });
+    controlIntervalSelect.addEventListener("blur", function () {
+      intervalSelectFocused = false;
+    });
+  }
+
+  function controlUrl(agentId, suffix) {
+    return (
+      window.MULTI_DASH_API_URL + "/api/agents/" + encodeURIComponent(agentId) + "/control" + (suffix || "")
+    );
+  }
+
+  function renderControl(agentId, control) {
+    currentAgentId = agentId || null;
+
+    if (!agentId || !control) {
+      controlToggleBtn.textContent = "-";
+      controlToggleBtn.className = "";
+      controlToggleBtn.disabled = true;
+      controlTriggerBtn.disabled = true;
+      controlIntervalSelect.disabled = true;
+      controlStatusEl.textContent = "연결된 에이전트 없음";
+      return;
+    }
+
+    controlToggleBtn.disabled = false;
+    controlTriggerBtn.disabled = false;
+    controlIntervalSelect.disabled = false;
+
+    if (control.paused) {
+      controlToggleBtn.textContent = "일시정지됨 (클릭하여 재개)";
+      controlToggleBtn.className = "paused";
+    } else {
+      controlToggleBtn.textContent = "수집 중 (클릭하여 일시정지)";
+      controlToggleBtn.className = "";
+    }
+
+    if (!intervalSelectFocused) {
+      var intervalStr = String(control.intervalSeconds);
+      var hasOption = Array.prototype.some.call(
+        controlIntervalSelect.options,
+        function (opt) {
+          return opt.value === intervalStr;
+        }
+      );
+      if (hasOption) {
+        controlIntervalSelect.value = intervalStr;
+      }
+    }
+
+    controlStatusEl.textContent = "트리거 횟수: " + control.triggerCount;
+  }
+
+  function patchControl(body) {
+    if (!currentAgentId) return;
+    fetch(controlUrl(currentAgentId), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error("control patch failed: " + res.status);
+        return res.json();
+      })
+      .catch(function (err) {
+        console.error("[dashboard] control update failed:", err);
+        alert("제어 요청이 실패했습니다: " + err.message);
+      });
+  }
+
+  function triggerCollection() {
+    if (!currentAgentId) return;
+    fetch(controlUrl(currentAgentId, "/trigger"), {
+      method: "POST",
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error("trigger failed: " + res.status);
+        return res.json();
+      })
+      .catch(function (err) {
+        console.error("[dashboard] trigger failed:", err);
+        alert("트리거 요청이 실패했습니다: " + err.message);
+      });
+  }
+
+  if (controlToggleBtn) {
+    controlToggleBtn.addEventListener("click", function () {
+      // Optimistically read the current "paused" state from button class.
+      var isPaused = controlToggleBtn.className === "paused";
+      patchControl({ paused: !isPaused });
+    });
+  }
+
+  if (controlIntervalSelect) {
+    controlIntervalSelect.addEventListener("change", function () {
+      var seconds = Number(controlIntervalSelect.value);
+      if (!seconds) return;
+      patchControl({ intervalSeconds: seconds });
+    });
+  }
+
+  if (controlTriggerBtn) {
+    controlTriggerBtn.addEventListener("click", function () {
+      triggerCollection();
+    });
+  }
 
   function setConnected(connected) {
     if (connected) {
@@ -93,6 +214,7 @@
       docsTbody.innerHTML =
         '<tr class="empty-row"><td colspan="3">연결된 에이전트 없음</td></tr>';
       lastReceivedEl.textContent = "마지막 수신: -";
+      renderControl(null, null);
       return;
     }
     renderPanes(state.panes);
@@ -103,6 +225,7 @@
         ? new Date(state.lastReceivedAt).toLocaleString()
         : "-") +
       (state.isStale ? "  (stale)" : "");
+    renderControl(state.agentId, state.control);
   }
 
   function renderAgentsList(agentsListResponse) {

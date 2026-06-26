@@ -17,6 +17,12 @@ export interface SnapshotPayload {
   docs: DocFileInfo[];
 }
 
+export interface AgentControlState {
+  paused: boolean;
+  intervalSeconds: number;
+  triggerCount: number;
+}
+
 export interface AgentState {
   agentId: string;
   lastReceivedAt: string | null;
@@ -24,6 +30,7 @@ export interface AgentState {
   staleThresholdSeconds: number;
   panes: PaneData[];
   docs: DocFileInfo[];
+  control: AgentControlState;
 }
 
 export interface AgentsListResponse {

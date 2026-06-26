@@ -1,4 +1,4 @@
-import type { SnapshotPayload, SnapshotResponse } from "@multi-dash/shared";
+import type { AgentControlState, SnapshotPayload, SnapshotResponse } from "@multi-dash/shared";
 import { config } from "./config";
 
 async function postSnapshot(payload: SnapshotPayload): Promise<Response> {
@@ -55,4 +55,36 @@ export async function sendSnapshot(payload: SnapshotPayload): Promise<void> {
   }
 
   console.error("[sender] snapshot send failed after retry, will try again next cycle");
+}
+
+/**
+ * Fetches the server's control state for this agent (paused, intervalSeconds,
+ * triggerCount). Unlike snapshot uploads, this is a plain GET with no
+ * X-API-Key (control endpoints are intentionally unauthenticated).
+ * Returns null on any failure (network error, timeout, non-2xx) so the
+ * caller can fall back to local defaults.
+ */
+export async function fetchControlState(agentId: string): Promise<AgentControlState | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
+
+  try {
+    const response = await fetch(`${config.serverUrl}/api/agents/${agentId}/control`, {
+      method: "GET",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      console.error(`[sender] control fetch failed with status ${response.status}`);
+      return null;
+    }
+
+    return (await response.json()) as AgentControlState;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[sender] control fetch failed: ${message}`);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
 }

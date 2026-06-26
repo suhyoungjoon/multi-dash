@@ -61,6 +61,42 @@
       font-size: 13px;
       margin-bottom: 20px;
     }
+    .control-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .control-bar button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .control-bar button.paused {
+      background: var(--red);
+    }
+    .control-bar select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .control-bar .control-status {
+      color: var(--muted);
+    }
     .panes-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -142,6 +178,19 @@
     </span>
   </header>
   <div class="meta" id="last-received">마지막 수신: -</div>
+
+  <div class="control-bar" id="control-bar">
+    <button id="control-toggle-btn" type="button">-</button>
+    <label for="control-interval-select">주기:</label>
+    <select id="control-interval-select">
+      <option value="5">5초</option>
+      <option value="10">10초</option>
+      <option value="30">30초</option>
+      <option value="60">60초</option>
+    </select>
+    <button id="control-trigger-btn" type="button">지금 가져오기</button>
+    <span class="control-status" id="control-status">-</span>
+  </div>
 
   <section>
     <h2>Panes</h2>

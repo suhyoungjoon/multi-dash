@@ -2,9 +2,11 @@ import type { SnapshotPayload } from "@multi-dash/shared";
 import { config } from "./config";
 import { collectTmuxPanes } from "./collectors/tmux";
 import { collectDocs } from "./collectors/docs";
-import { sendSnapshot } from "./sender";
+import { sendSnapshot, fetchControlState } from "./sender";
 
-async function runCycle(): Promise<void> {
+const CONTROL_POLL_MS = 5000;
+
+async function collectAndSend(): Promise<void> {
   const [panes, docs] = await Promise.all([collectTmuxPanes(), collectDocs()]);
 
   const payload: SnapshotPayload = {
@@ -23,15 +25,62 @@ async function runCycle(): Promise<void> {
 
 function main(): void {
   console.log(
-    `[agent] starting, agentId=${config.agentId}, server=${config.serverUrl}, tmuxSession=${config.tmuxSessionName}, docsDir=${config.docsDir}, interval=${config.sendIntervalSeconds}s`
+    `[agent] starting, agentId=${config.agentId}, server=${config.serverUrl}, tmuxSession=${config.tmuxSessionName}, docsDir=${config.docsDir}, fallbackInterval=${config.sendIntervalSeconds}s`
   );
 
-  // Run immediately, then on the configured interval.
-  runCycle().catch((err) => console.error("[agent] cycle error:", err));
+  let lastSeenTriggerCount = -1;
+  let lastCollectedAtMs = 0;
+
+  async function tick(): Promise<void> {
+    const control = await fetchControlState(config.agentId);
+    const now = Date.now();
+    let didCollect = false;
+
+    if (control) {
+      if (control.triggerCount !== lastSeenTriggerCount) {
+        const isFirstSeen = lastSeenTriggerCount === -1;
+        lastSeenTriggerCount = control.triggerCount;
+        if (!isFirstSeen) {
+          console.log(
+            `[agent] on-demand trigger detected (triggerCount=${control.triggerCount}), collecting now`
+          );
+          await collectAndSend();
+          didCollect = true;
+        }
+      }
+
+      if (!didCollect && !control.paused) {
+        const intervalMs = control.intervalSeconds * 1000;
+        if (now - lastCollectedAtMs >= intervalMs) {
+          await collectAndSend();
+          didCollect = true;
+        }
+      }
+
+      if (control.paused && !didCollect) {
+        // Paused and no trigger this tick: skip collection, but keep polling.
+      }
+    } else {
+      // Server/network unreachable: fall back to the local configured
+      // interval so monitoring continues in a degraded mode.
+      const fallbackIntervalMs = config.sendIntervalSeconds * 1000;
+      if (now - lastCollectedAtMs >= fallbackIntervalMs) {
+        console.log("[agent] control fetch unavailable, using local fallback interval");
+        await collectAndSend();
+        didCollect = true;
+      }
+    }
+
+    if (didCollect) {
+      lastCollectedAtMs = Date.now();
+    }
+  }
+
+  tick().catch((err) => console.error("[agent] tick error:", err));
 
   setInterval(() => {
-    runCycle().catch((err) => console.error("[agent] cycle error:", err));
-  }, config.sendIntervalSeconds * 1000);
+    tick().catch((err) => console.error("[agent] tick error:", err));
+  }, CONTROL_POLL_MS);
 }
 
 main();

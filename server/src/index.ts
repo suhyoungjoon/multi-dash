@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import { config } from "./config";
 import { registerSnapshotRoute } from "./routes/snapshot";
 import { registerStateRoutes, startStaleWatcher } from "./routes/state";
+import { registerControlRoutes } from "./routes/control";
 
 async function main(): Promise<void> {
   const app = Fastify({
@@ -19,6 +20,7 @@ async function main(): Promise<void> {
 
   registerSnapshotRoute(app);
   registerStateRoutes(app);
+  registerControlRoutes(app);
 
   const staleWatcherTimer = startStaleWatcher();
 
