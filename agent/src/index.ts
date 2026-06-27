@@ -32,8 +32,15 @@ function main(): void {
   let lastCollectedAtMs = 0;
 
   async function tick(): Promise<void> {
-    const control = await fetchControlState(config.agentId);
+    // Capture the tick's logical timestamp up front (before the control
+    // fetch and any collection work runs) and reuse it as the recorded
+    // "last collected" time below. Re-reading Date.now() after the async
+    // collectAndSend() work completes would record a slightly later
+    // timestamp each cycle; that small skew compounds against the fixed
+    // CONTROL_POLL_MS tick boundaries and causes the interval to overshoot
+    // by a full extra tick (e.g. a configured 10s interval drifting to 15s).
     const now = Date.now();
+    const control = await fetchControlState(config.agentId);
     let didCollect = false;
 
     if (control) {
@@ -72,7 +79,7 @@ function main(): void {
     }
 
     if (didCollect) {
-      lastCollectedAtMs = Date.now();
+      lastCollectedAtMs = now;
     }
   }
 
